@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spatial Audio Repositioner</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=Syne:wght@400;500;600;700;800&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box;}
+  :root{
+    --bg:#06080c;--surf:#0d1117;--surf2:#151b25;--brd:#1e2736;
+    --txt:#c9d1d9;--dim:#484f58;--cyan:#58e2ff;--cyan-g:rgba(88,226,255,0.25);
+    --pink:#ff5c8a;--pink-g:rgba(255,92,138,0.2);--green:#3cfca2;
+    --mono:'IBM Plex Mono',monospace;--head:'Syne',sans-serif;
+  }
+  body{background:var(--bg);color:var(--txt);font-family:var(--mono);overflow:hidden;height:100vh;}
+  #app{display:grid;grid-template-columns:1fr 300px;grid-template-rows:50px 1fr;height:100vh;}
+  header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:var(--surf);border-bottom:1px solid var(--brd);}
+  header h1{font-family:var(--head);font-size:14px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;}
+  header h1 b{color:var(--cyan);}
+  .tag{font-size:10px;color:var(--dim);background:var(--surf2);padding:3px 8px;border-radius:3px;border:1px solid var(--brd);}
+  #view{position:relative;background:var(--bg);cursor:grab;}
+  #view canvas{display:block;width:100%!important;height:100%!important;}
+  .hud{position:absolute;bottom:12px;left:12px;font-size:10px;color:var(--dim);line-height:1.9;pointer-events:none;}
+  .hud em{color:var(--cyan);font-style:normal;}
+  #hint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;font-size:11px;color:var(--dim);background:rgba(6,8,12,0.88);border:1px solid var(--brd);border-radius:8px;padding:16px 24px;pointer-events:none;transition:opacity 0.4s;}
+  #hint.hide{opacity:0;}
+  #hint strong{color:var(--cyan);font-weight:500;}
+  #side{background:var(--surf);border-left:1px solid var(--brd);overflow-y:auto;display:flex;flex-direction:column;}
+  .pnl{padding:16px;border-bottom:1px solid var(--brd);}
+  .pnl-t{font-size:9px;font-weight:500;text-transform:uppercase;letter-spacing:0.14em;color:var(--dim);margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;}
+  #drop{border:2px dashed var(--brd);border-radius:6px;padding:20px 12px;text-align:center;cursor:pointer;transition:0.2s;}
+  #drop:hover,#drop.over{border-color:var(--cyan);background:rgba(88,226,255,0.03);}
+  #drop.loaded{border-style:solid;border-color:var(--cyan);background:rgba(88,226,255,0.05);}
+  #drop input{display:none;}
+  #drop .ico{font-size:24px;margin-bottom:6px;}
+  #drop .txt{font-size:11px;color:var(--dim);line-height:1.4;}
+  #drop .txt b{color:var(--cyan);font-weight:500;}
+  #finfo{font-size:10px;color:var(--cyan);margin-top:6px;display:none;word-break:break-all;}
+  #ch-info{display:none;margin-top:8px;font-size:10px;padding:8px;background:var(--bg);border:1px solid var(--brd);border-radius:4px;}
+  #ch-info .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:middle;}
+  #ch-info .dot.mono{background:var(--cyan);box-shadow:0 0 6px var(--cyan-g);}
+  #ch-info .dot.stereo{background:var(--pink);box-shadow:0 0 6px var(--pink-g);}
+  .tr-row{display:flex;gap:6px;margin-bottom:10px;}
+  .btn{font-family:var(--mono);font-size:11px;padding:9px 14px;border-radius:5px;border:1px solid var(--brd);background:var(--surf2);color:var(--txt);cursor:pointer;transition:0.15s;flex:1;text-align:center;}
+  .btn:hover:not(:disabled){border-color:var(--cyan);color:var(--cyan);}
+  .btn:disabled{opacity:0.3;cursor:not-allowed;}
+  .btn.on{background:var(--cyan);color:var(--bg);border-color:var(--cyan);font-weight:500;}
+  #wave-wrap{height:40px;background:var(--bg);border:1px solid var(--brd);border-radius:4px;position:relative;overflow:hidden;cursor:pointer;}
+  #wave-c{width:100%;height:100%;}
+  #phead{position:absolute;top:0;left:0;width:1.5px;height:100%;background:var(--cyan);box-shadow:0 0 5px var(--cyan-g);pointer-events:none;transition:left 0.05s linear;}
+  .ro-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;}
+  .ro{background:var(--bg);border:1px solid var(--brd);border-radius:5px;padding:8px 6px;text-align:center;}
+  .ro .ax{font-size:8px;text-transform:uppercase;letter-spacing:0.1em;color:var(--dim);margin-bottom:3px;}
+  .ro .v{font-size:15px;font-weight:500;}
+  .ro.rx .v{color:#ff6b6b;} .ro.ry .v{color:var(--green);} .ro.rz .v{color:#5b9aff;}
+  .dist-ro{text-align:center;font-size:11px;color:var(--dim);padding:8px;background:var(--bg);border:1px solid var(--brd);border-radius:5px;}
+  .dist-ro b{color:var(--cyan);font-weight:500;font-size:13px;}
+  .sm-btn{font-family:var(--mono);font-size:9px;color:var(--dim);background:none;border:1px solid var(--brd);border-radius:3px;padding:2px 8px;cursor:pointer;transition:0.15s;}
+  .sm-btn:hover{color:var(--cyan);border-color:var(--cyan);}
+  .note{font-size:10px;color:var(--dim);line-height:1.5;margin-top:6px;}
+  .axis-legend{display:flex;gap:10px;margin-top:8px;}
+  .axis-legend span{font-size:10px;display:flex;align-items:center;gap:4px;}
+  .axis-legend .sw{width:8px;height:8px;border-radius:2px;}
+  @media(max-width:800px){
+    #app{grid-template-columns:1fr;grid-template-rows:44px 45vh 1fr;}
+    #side{border-left:none;border-top:1px solid var(--brd);}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1><b>Spatial</b> Audio Repositioner</h1>
+    <span class="tag" id="tag-engine">HRTF · loading…</span>
+  </header>
+  <div id="view">
+    <div class="hud">
+      <div>Orbit: <em>drag background</em> · Zoom: <em>scroll</em></div>
+      <div>Move: <em>drag gizmo axis / plane / center</em></div>
+    </div>
+    <div id="hint">Upload an audio file to begin<br><strong>Drag the gizmo</strong> to reposition sound</div>
+  </div>
+  <div id="side">
+    <div class="pnl">
+      <div class="pnl-t">Audio Source</div>
+      <div id="drop">
+        <input type="file" id="finput" accept="audio/*">
+        <div class="ico">🎧</div>
+        <div class="txt">Drop audio or <b>click to browse</b></div>
+        <div id="finfo"></div>
+      </div>
+      <div id="ch-info"><span class="dot"></span><span id="ch-text"></span></div>
+    </div>
+    <div class="pnl">
+      <div class="pnl-t">Transport</div>
+      <div class="tr-row">
+        <button class="btn" id="b-play" disabled>▶ Play Spatial</button>
+      </div>
+      <div id="wave-wrap"><canvas id="wave-c"></canvas><div id="phead"></div></div>
+    </div>
+    <div class="pnl">
+      <div class="pnl-t">Live Tab Audio</div>
+      <button class="btn" id="b-tab" style="margin-bottom:8px;">🔴 Capture Browser Tab</button>
+      <div id="tab-info" style="display:none;font-size:10px;color:var(--green);"></div>
+      <div class="note">Capture audio from another tab (e.g. YouTube). Select the tab in the browser dialog, then position the sound with the gizmo.</div>
+    </div>
+    <div class="pnl">
+      <div class="pnl-t">Source Position <button class="sm-btn" id="b-reset">Reset</button></div>
+      <div class="ro-grid">
+        <div class="ro rx"><div class="ax">L / R</div><div class="v" id="px">0.00</div></div>
+        <div class="ro ry"><div class="ax">Up / Dn</div><div class="v" id="py">0.00</div></div>
+        <div class="ro rz"><div class="ax">Fwd / Bk</div><div class="v" id="pz">0.00</div></div>
+      </div>
+      <div class="dist-ro">Distance: <b id="dist">0.00</b> m</div>
+      <div class="axis-legend">
+        <span><span class="sw" style="background:#ff4444"></span>X L/R</span>
+        <span><span class="sw" style="background:#44cc44"></span>Y Up/Dn</span>
+        <span><span class="sw" style="background:#4488ff"></span>Z Fwd/Bk</span>
+      </div>
+    </div>
+    <div class="pnl">
+      <div class="pnl-t">Gizmo</div>
+      <div class="note">
+        <b style="color:var(--txt)">Arrows</b> — single axis<br>
+        <b style="color:var(--txt)">Squares</b> — two-axis plane<br>
+        <b style="color:var(--txt)">Center</b> — free (camera plane)<br><br>
+        Body faces away from camera. Nose = forward.<br>
+        <span style="color:#ff6b6b">Red</span> = left ear · <span style="color:#5b9aff">Blue</span> = right ear
+      </div>
+    </div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+  var urls=[
+    'https://cdn.jsdelivr.net/npm/resonance-audio/build/resonance-audio.min.js',
+    'https://unpkg.com/resonance-audio/build/resonance-audio.min.js'
+  ],i=0;
+  function go(){
+    if(i>=urls.length){window.__resFailed=true;window.dispatchEvent(new Event('ready'));return;}
+    var s=document.createElement('script');s.src=urls[i++];
+    s.onload=function(){window.__resFailed=false;window.dispatchEvent(new Event('ready'));};
+    s.onerror=go;document.head.appendChild(s);
+  }
+  go();
+})();
+</script>
+<script>
+window.addEventListener('ready',function(){
+(function(){
+'use strict';
+
+/* ── Engine ────────────────────────────────────────────────── */
+var useRes=!window.__resFailed&&typeof ResonanceAudio!=='undefined';
+var tag=document.getElementById('tag-engine');
+tag.textContent=useRes?'Resonance Audio · 3rd-order HRTF':'Web Audio · Native HRTF';
+tag.style.color=useRes?'#3cfca2':'#ff5c8a';
+
+/* ── Constants ─────────────────────────────────────────────── */
+var HEAD_Y=1.6;
+
+/* ── State ─────────────────────────────────────────────────── */
+var S={
+  actx:null,resonance:null,resSources:[],pannerNodes:[],bufferNodes:[],
+  audioBuffer:null,isStereo:false,playing:false,loaded:false,
+  startedAt:0,pauseOffset:0,
+  srcPos:new THREE.Vector3(0,HEAD_Y,0),
+  dragging:false,orbiting:false,activeHandle:null,
+  // Tab capture
+  tabStream:null,tabSource:null,tabActive:false
+};
+
+var $=function(id){return document.getElementById(id);};
+var vp=$('view'),hint=$('hint'),drop=$('drop'),finput=$('finput'),
+    finfo=$('finfo'),chInfo=$('ch-info'),chText=$('ch-text'),
+    bPlay=$('b-play'),bReset=$('b-reset'),bTab=$('b-tab'),tabInfo=$('tab-info'),
+    wC=$('wave-c'),wWrap=$('wave-wrap'),phead=$('phead'),
+    ePx=$('px'),ePy=$('py'),ePz=$('pz'),eDist=$('dist');
+
+/* ================================================================
+   THREE.JS SCENE
+
+   Body at origin, rotated to face -Z (matching audio listener default).
+   +X = body's right = audio right
+   -X = body's left = audio left
+   +Y = up
+   -Z = forward (in front of body)
+   Camera starts at +Z (behind body), so screen-left = body-left.
+   Audio positions pass through with zero transforms.
+   ================================================================ */
+
+var scene=new THREE.Scene();
+scene.fog=new THREE.FogExp2(0x06080c,0.012);
+var camera=new THREE.PerspectiveCamera(50,1,0.01,1000);
+
+// Camera behind the body: body faces -Z, camera at +Z looking toward origin.
+// Screen-left = body's left (-X = audio left), screen-right = body's right (+X = audio right).
+camera.position.set(0,2.5,3.5);
+camera.lookAt(0,1.1,0);
+
+var renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setClearColor(0x06080c);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+vp.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0x334466,0.5));
+var dL=new THREE.DirectionalLight(0x99aabb,0.7);
+dL.position.set(4,8,5);dL.castShadow=true;
+dL.shadow.mapSize.set(1024,1024);
+dL.shadow.camera.near=0.5;dL.shadow.camera.far=50;
+dL.shadow.camera.left=-10;dL.shadow.camera.right=10;
+dL.shadow.camera.top=10;dL.shadow.camera.bottom=-10;
+scene.add(dL);
+var rim=new THREE.DirectionalLight(0x58e2ff,0.15);
+rim.position.set(-3,2,3);scene.add(rim);
+
+// Ground
+var gnd=new THREE.Mesh(new THREE.PlaneGeometry(400,400),
+  new THREE.MeshStandardMaterial({color:0x06080c,roughness:0.95}));
+gnd.rotation.x=-Math.PI/2;gnd.receiveShadow=true;scene.add(gnd);
+var grid=new THREE.GridHelper(60,60,0x1a2030,0x101820);
+grid.position.y=0.002;scene.add(grid);
+
+/* ── Human body ────────────────────────────────────────────── */
+var bodyG=new THREE.Group();
+var bMat=new THREE.MeshStandardMaterial({color:0x202838,roughness:0.7,metalness:0.2,transparent:true,opacity:0.82});
+function bp(geo,y,sx,sy,sz){
+  var m=new THREE.Mesh(geo,bMat);m.scale.set(sx||1,sy||1,sz||1);m.position.y=y;m.castShadow=true;bodyG.add(m);return m;
+}
+bp(new THREE.SphereGeometry(0.11,24,16),HEAD_Y,1,1.1,0.95); // head
+bp(new THREE.CylinderGeometry(0.045,0.055,0.1,12),1.48); // neck
+bp(new THREE.CylinderGeometry(0.13,0.16,0.45,16),1.2,1.4,1,0.7); // torso upper
+bp(new THREE.CylinderGeometry(0.16,0.13,0.14,16),0.92,1.3,1,0.7); // torso lower
+bp(new THREE.SphereGeometry(0.055,10,8),1.4,1,0.8,0.8).position.x=0.21; // shoulder R
+bp(new THREE.SphereGeometry(0.055,10,8),1.4,1,0.8,0.8).position.x=-0.21; // shoulder L
+function limb(x,y,len,r,rz){
+  var m=new THREE.Mesh(new THREE.CylinderGeometry(r*0.85,r,len,10),bMat);
+  m.position.set(x,y,0);m.rotation.z=rz||0;m.castShadow=true;bodyG.add(m);
+}
+limb(0.26,1.23,0.26,0.038,0.15);limb(-0.26,1.23,0.26,0.038,-0.15);
+limb(0.30,0.98,0.24,0.032,0.08);limb(-0.30,0.98,0.24,0.032,-0.08);
+limb(0.085,0.68,0.34,0.055,0);limb(-0.085,0.68,0.34,0.055,0);
+limb(0.085,0.36,0.3,0.04,0);limb(-0.085,0.36,0.3,0.04,0);
+var fGeo=new THREE.BoxGeometry(0.075,0.035,0.14);
+[0.085,-0.085].forEach(function(x){
+  var f=new THREE.Mesh(fGeo,bMat);f.position.set(x,0.018,0.025);f.castShadow=true;bodyG.add(f);
+});
+
+// After bodyG 180° Y rotation: local +X → world -X, local -X → world +X
+// LEFT ear (red) at local +X → world -X = audio left ✓
+// RIGHT ear (blue) at local -X → world +X = audio right ✓
+var eGeo=new THREE.SphereGeometry(0.018,8,8);
+var earL=new THREE.Mesh(eGeo,new THREE.MeshBasicMaterial({color:0xff6b6b}));
+earL.position.set(0.09,HEAD_Y,0);bodyG.add(earL);
+var earR=new THREE.Mesh(eGeo,new THREE.MeshBasicMaterial({color:0x5b9aff}));
+earR.position.set(-0.09,HEAD_Y,0);bodyG.add(earR);
+
+// Nose (local +Z, will face -Z after rotation)
+var nose=new THREE.Mesh(new THREE.ConeGeometry(0.02,0.04,8),
+  new THREE.MeshBasicMaterial({color:0x3a4050}));
+nose.position.set(0,HEAD_Y-0.02,0.13);nose.rotation.x=Math.PI/2;bodyG.add(nose);
+
+// Rotate entire body to face -Z, matching audio listener default orientation.
+// This means local +X flips to world -X, so we swap ear placements below.
+bodyG.rotation.y=Math.PI;
+scene.add(bodyG);
+
+/* ── Source sphere ─────────────────────────────────────────── */
+var srcMesh=new THREE.Mesh(
+  new THREE.SphereGeometry(0.035,20,12),
+  new THREE.MeshBasicMaterial({color:0x58e2ff,transparent:true,opacity:0.9}));
+srcMesh.position.copy(S.srcPos);scene.add(srcMesh);
+var glowMesh=new THREE.Mesh(new THREE.SphereGeometry(0.06,12,10),
+  new THREE.MeshBasicMaterial({color:0x58e2ff,transparent:true,opacity:0.1}));
+srcMesh.add(glowMesh);
+srcMesh.add(new THREE.PointLight(0x58e2ff,0.4,3));
+
+// Dashed line from head to source
+var lnArr=new Float32Array(6);
+var lnGeo=new THREE.BufferGeometry();
+lnGeo.setAttribute('position',new THREE.BufferAttribute(lnArr,3));
+var ln=new THREE.Line(lnGeo,new THREE.LineDashedMaterial({color:0x58e2ff,transparent:true,opacity:0.2,dashSize:0.05,gapSize:0.05}));
+scene.add(ln);
+function updateLine(){
+  var p=ln.geometry.attributes.position.array;
+  p[0]=0;p[1]=HEAD_Y;p[2]=0;p[3]=S.srcPos.x;p[4]=S.srcPos.y;p[5]=S.srcPos.z;
+  ln.geometry.attributes.position.needsUpdate=true;ln.computeLineDistances();
+}
+
+/* ================================================================
+   TRANSLATION GIZMO
+   ================================================================ */
+var AX_LEN=0.4,AX_R=0.005,CONE_R=0.02,CONE_H=0.08;
+var PL_SZ=0.09,PL_OFF=0.14;
+var AX_COL={x:0xff4444,y:0x44cc44,z:0x4488ff};
+var AX_HI ={x:0xffaaaa,y:0xaaffaa,z:0xaaccff};
+var AX_DIR={x:new THREE.Vector3(1,0,0),y:new THREE.Vector3(0,1,0),z:new THREE.Vector3(0,0,1)};
+var handles=[];
+var gizmo=new THREE.Group();
+gizmo.renderOrder=999;
+scene.add(gizmo);
+
+function makeArrow(axis){
+  var col=AX_COL[axis],dir=AX_DIR[axis],g=new THREE.Group();
+  // shaft
+  var sh=new THREE.Mesh(new THREE.CylinderGeometry(AX_R,AX_R,AX_LEN,8),
+    new THREE.MeshBasicMaterial({color:col,depthTest:false,transparent:true,opacity:0.85}));
+  sh.renderOrder=999;
+  sh.position.copy(dir.clone().multiplyScalar(AX_LEN/2));
+  if(axis==='x')sh.rotation.z=-Math.PI/2;
+  if(axis==='z')sh.rotation.x=Math.PI/2;
+  g.add(sh);
+  // cone
+  var cn=new THREE.Mesh(new THREE.ConeGeometry(CONE_R,CONE_H,12),
+    new THREE.MeshBasicMaterial({color:col,depthTest:false,transparent:true,opacity:0.9}));
+  cn.renderOrder=999;
+  cn.position.copy(dir.clone().multiplyScalar(AX_LEN+CONE_H/2));
+  if(axis==='x')cn.rotation.z=-Math.PI/2;
+  if(axis==='z')cn.rotation.x=Math.PI/2;
+  g.add(cn);
+  // hit zone (invisible, wider)
+  var hz=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,AX_LEN+CONE_H,8),
+    new THREE.MeshBasicMaterial({visible:false}));
+  hz.position.copy(dir.clone().multiplyScalar((AX_LEN+CONE_H)/2));
+  if(axis==='x')hz.rotation.z=-Math.PI/2;
+  if(axis==='z')hz.rotation.x=Math.PI/2;
+  g.add(hz);
+  gizmo.add(g);
+  handles.push({hit:hz,type:'axis',axis:axis,vis:[sh,cn],col:col,hi:AX_HI[axis]});
+}
+
+function makePlane(a1,a2){
+  var d1=AX_DIR[a1],d2=AX_DIR[a2];
+  var c=new THREE.Color(AX_COL[a1]).lerp(new THREE.Color(AX_COL[a2]),0.5);
+  var hex=c.getHex();
+  var center=d1.clone().multiplyScalar(PL_OFF).add(d2.clone().multiplyScalar(PL_OFF));
+  var missing=['x','y','z'].filter(function(a){return a!==a1&&a!==a2;})[0];
+
+  var mat=new THREE.MeshBasicMaterial({color:hex,transparent:true,opacity:0.2,side:THREE.DoubleSide,depthTest:false});
+  var mesh=new THREE.Mesh(new THREE.PlaneGeometry(PL_SZ,PL_SZ),mat);
+  mesh.renderOrder=999;
+  mesh.position.copy(center);
+  if(missing==='y')mesh.rotation.x=Math.PI/2;
+  else if(missing==='x')mesh.rotation.y=Math.PI/2;
+  gizmo.add(mesh);
+
+  // border
+  var p0=d1.clone().multiplyScalar(PL_OFF-PL_SZ/2).add(d2.clone().multiplyScalar(PL_OFF-PL_SZ/2));
+  var p1=d1.clone().multiplyScalar(PL_OFF+PL_SZ/2).add(d2.clone().multiplyScalar(PL_OFF-PL_SZ/2));
+  var p2=d1.clone().multiplyScalar(PL_OFF+PL_SZ/2).add(d2.clone().multiplyScalar(PL_OFF+PL_SZ/2));
+  var p3=d1.clone().multiplyScalar(PL_OFF-PL_SZ/2).add(d2.clone().multiplyScalar(PL_OFF+PL_SZ/2));
+  var bGeo=new THREE.BufferGeometry().setFromPoints([p0,p1,p2,p3,p0]);
+  var bLine=new THREE.Line(bGeo,new THREE.LineBasicMaterial({color:hex,transparent:true,opacity:0.4,depthTest:false}));
+  bLine.renderOrder=999;
+  gizmo.add(bLine);
+
+  handles.push({hit:mesh,type:'plane',axes:[a1,a2],vis:[mesh,bLine],col:hex,hi:0xffffff,mat:mat,bMat:bLine.material});
+}
+
+// Center sphere
+var ctrMat=new THREE.MeshBasicMaterial({color:0xaaaaaa,transparent:true,opacity:0.35,depthTest:false});
+var ctr=new THREE.Mesh(new THREE.SphereGeometry(0.03,12,8),ctrMat);
+ctr.renderOrder=1000;gizmo.add(ctr);
+handles.push({hit:ctr,type:'free',vis:[ctr],col:0xaaaaaa,hi:0x58e2ff,mat:ctrMat});
+
+makeArrow('x');makeArrow('y');makeArrow('z');
+makePlane('x','y');makePlane('x','z');makePlane('y','z');
+
+function scaleGizmo(){
+  var d=camera.position.distanceTo(S.srcPos);
+  gizmo.scale.setScalar(Math.max(0.15,d*0.2));
+}
+
+/* ================================================================
+   RESIZE
+   ================================================================ */
+function resize(){
+  var w=vp.clientWidth,h=vp.clientHeight;
+  camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);
+  wC.width=wC.parentElement.clientWidth*devicePixelRatio;
+  wC.height=wC.parentElement.clientHeight*devicePixelRatio;
+  if(S.audioBuffer)drawWaveform();
+}
+window.addEventListener('resize',resize);
+setTimeout(resize,50);
+
+/* ================================================================
+   ORBIT — spherical coords around lookAt target
+   ================================================================ */
+// Camera starts behind body: azimuth=PI (pointing from -Z toward +Z)
+var orbTarget=new THREE.Vector3(0,1.1,0);
+var orbR=camera.position.distanceTo(orbTarget);
+var orbAz=0; // camera at +Z, behind body facing -Z
+var orbEl=0.35;
+function updateCam(){
+  camera.position.set(
+    orbTarget.x+orbR*Math.sin(orbAz)*Math.cos(orbEl),
+    orbTarget.y+orbR*Math.sin(orbEl),
+    orbTarget.z+orbR*Math.cos(orbAz)*Math.cos(orbEl));
+  camera.lookAt(orbTarget);
+}
+updateCam();
+
+/* ================================================================
+   GIZMO INTERACTION
+   ================================================================ */
+var rc=new THREE.Raycaster();
+var mouse=new THREE.Vector2();
+var dPlane=new THREE.Plane();
+var dOff=new THREE.Vector3();
+var hovered=null;
+
+function ndc(e){
+  var r=renderer.domElement.getBoundingClientRect();
+  mouse.x=((e.clientX-r.left)/r.width)*2-1;
+  mouse.y=-((e.clientY-r.top)/r.height)*2+1;
+}
+
+function findHit(e){
+  ndc(e);rc.setFromCamera(mouse,camera);
+  var meshes=handles.map(function(h){return h.hit;});
+  var hits=rc.intersectObjects(meshes);
+  if(hits.length){
+    var m=hits[0].object;
+    for(var i=0;i<handles.length;i++) if(handles[i].hit===m) return handles[i];
+  }
+  return null;
+}
+
+function highlight(h){
+  if(hovered&&hovered!==h){
+    hovered.vis.forEach(function(v){
+      if(v.material){v.material.color.setHex(hovered.col);
+        if(hovered.type==='plane'){v.material.opacity=v===hovered.hit?0.2:0.4;}
+      }
+    });
+  }
+  hovered=h;
+  if(h){
+    h.vis.forEach(function(v){
+      if(v.material){v.material.color.setHex(h.hi);
+        if(h.type==='plane')v.material.opacity=v===h.hit?0.4:0.7;
+      }
+    });
+    vp.style.cursor='pointer';
+  } else {
+    vp.style.cursor='grab';
+  }
+}
+
+function setupDrag(h,e){
+  ndc(e);rc.setFromCamera(mouse,camera);
+  if(h.type==='axis'){
+    var ax=AX_DIR[h.axis];
+    var camDir=camera.position.clone().sub(S.srcPos).normalize();
+    var n=camDir.clone().cross(ax).cross(ax).normalize();
+    if(n.lengthSq()<0.001)n.set(0,1,0);
+    dPlane.setFromNormalAndCoplanarPoint(n,S.srcPos);
+  }else if(h.type==='plane'){
+    var miss=['x','y','z'].filter(function(a){return h.axes.indexOf(a)===-1;})[0];
+    dPlane.setFromNormalAndCoplanarPoint(AX_DIR[miss],S.srcPos);
+  }else{
+    dPlane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()),S.srcPos);
+  }
+  var pt=new THREE.Vector3();
+  rc.ray.intersectPlane(dPlane,pt);
+  dOff.copy(S.srcPos).sub(pt);
+}
+
+function doDrag(h,e){
+  ndc(e);rc.setFromCamera(mouse,camera);
+  var pt=new THREE.Vector3();
+  if(!rc.ray.intersectPlane(dPlane,pt))return;
+  pt.add(dOff);
+  if(h.type==='axis') S.srcPos[h.axis]=pt[h.axis];
+  else if(h.type==='plane') h.axes.forEach(function(a){S.srcPos[a]=pt[a];});
+  else S.srcPos.copy(pt);
+  syncPos();
+}
+
+/* ── Pointer events ────────────────────────────────────────── */
+var lastMx=0,lastMy=0;
+renderer.domElement.addEventListener('pointerdown',function(e){
+  if(e.button!==0)return;
+  lastMx=e.clientX;lastMy=e.clientY;
+  var h=findHit(e);
+  if(h&&S.loaded){
+    S.dragging=true;S.activeHandle=h;
+    setupDrag(h,e);
+    renderer.domElement.setPointerCapture(e.pointerId);
+    vp.style.cursor='none';
+  }else{S.orbiting=true;}
+});
+renderer.domElement.addEventListener('pointermove',function(e){
+  if(S.dragging&&S.activeHandle)doDrag(S.activeHandle,e);
+  else if(S.orbiting){
+    var dx=e.clientX-lastMx,dy=e.clientY-lastMy;
+    orbAz-=dx*0.008;
+    orbEl=THREE.MathUtils.clamp(orbEl+dy*0.008,-1.4,1.4);
+    updateCam();lastMx=e.clientX;lastMy=e.clientY;
+  }else highlight(findHit(e));
+});
+renderer.domElement.addEventListener('pointerup',function(){
+  S.dragging=false;S.orbiting=false;S.activeHandle=null;
+  vp.style.cursor=hovered?'pointer':'grab';
+});
+// Zoom: no upper limit, very small lower limit
+renderer.domElement.addEventListener('wheel',function(e){
+  var factor=1+e.deltaY*0.001;
+  orbR=Math.max(0.2,orbR*factor);
+  updateCam();
+},{passive:true});
+
+/* ================================================================
+   SYNC SOURCE → visuals + audio
+   ================================================================ */
+function syncPos(){
+  srcMesh.position.copy(S.srcPos);
+  gizmo.position.copy(S.srcPos);
+  updateLine();updateReadout();updateAudio();scaleGizmo();
+}
+function updateReadout(){
+  // Body faces -Z: source at -Z = in front. Negate Z display so positive = forward.
+  var rx=S.srcPos.x, ry=S.srcPos.y-HEAD_Y, rz=-S.srcPos.z;
+  ePx.textContent=rx.toFixed(2);
+  ePy.textContent=ry.toFixed(2);
+  ePz.textContent=rz.toFixed(2);
+  eDist.textContent=Math.sqrt(rx*rx+ry*ry+rz*rz).toFixed(2);
+}
+
+/* ================================================================
+   AUDIO POSITIONING
+   Body faces -Z = audio listener default. No transforms needed.
+   ================================================================ */
+function updateAudio(){
+  var rx=S.srcPos.x, ry=S.srcPos.y-HEAD_Y, rz=S.srcPos.z;
+  if(useRes){
+    // Body faces -Z = same as Resonance listener default. Coords map directly.
+    for(var i=0;i<S.resSources.length;i++){
+      S.resSources[i].setPosition(rx, ry, rz);
+    }
+  }else{
+    // Native Web Audio: listener default also faces -Z. Coords map directly.
+    for(var j=0;j<S.pannerNodes.length;j++){
+      var pn=S.pannerNodes[j];
+      pn.positionX.setValueAtTime(rx,S.actx.currentTime);
+      pn.positionY.setValueAtTime(ry,S.actx.currentTime);
+      pn.positionZ.setValueAtTime(rz,S.actx.currentTime);
+    }
+  }
+}
+
+/* ================================================================
+   AUDIO CONTEXT
+   ================================================================ */
+function initAudio(){
+  if(S.actx)return;
+  S.actx=new(window.AudioContext||window.webkitAudioContext)();
+  if(useRes){
+    S.resonance=new ResonanceAudio(S.actx,{ambisonicOrder:3});
+    S.resonance.output.connect(S.actx.destination);
+    setTimeout(function(){
+      try{
+        S.resonance.setRoomProperties(
+          {width:6,height:3,depth:6},
+          {left:'transparent',right:'transparent',front:'transparent',
+           back:'transparent',up:'transparent',down:'curtain-heavy'});
+      }catch(e){}
+    },200);
+  }
+}
+
+/* ================================================================
+   LOAD AUDIO
+   ================================================================ */
+function loadFile(file){
+  initAudio();
+  if(S.actx.state==='suspended')S.actx.resume();
+  if(S.playing)pausePlay();
+  if(S.tabActive)stopTabCapture();
+  S.pauseOffset=0;
+  phead.style.left='0%';
+  var reader=new FileReader();
+  reader.onload=function(){
+    S.actx.decodeAudioData(reader.result,function(buf){
+      S.audioBuffer=buf;
+      S.isStereo=buf.numberOfChannels>=2;
+      S.loaded=true;
+      finfo.style.display='block';
+      finfo.textContent=file.name+' ('+buf.duration.toFixed(1)+'s, '+
+        buf.sampleRate+'Hz, '+buf.numberOfChannels+'ch)';
+      drop.classList.add('loaded');
+      hint.classList.add('hide');
+      bPlay.disabled=false;
+      chInfo.style.display='block';
+      var dot=chInfo.querySelector('.dot');
+      if(S.isStereo){dot.className='dot stereo';chText.textContent='Stereo \u2014 2 sources (L+R)';}
+      else{dot.className='dot mono';chText.textContent='Mono \u2014 1 source';}
+      drawWaveform();
+    },function(err){alert('Decode error: '+err);});
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+/* ================================================================
+   PLAYBACK — pause/resume with offset tracking
+   ================================================================ */
+function startPlayFrom(offset){
+  initAudio();
+  if(S.actx.state==='suspended')S.actx.resume();
+  cleanup();
+  if(!S.audioBuffer)return;
+  var n=S.isStereo?2:1;
+  var dur=S.audioBuffer.duration;
+  offset=((offset%dur)+dur)%dur; // wrap
+  for(var i=0;i<n;i++){
+    var mono=S.actx.createBuffer(1,S.audioBuffer.length,S.audioBuffer.sampleRate);
+    mono.getChannelData(0).set(S.audioBuffer.getChannelData(S.isStereo?i:0));
+    var bn=S.actx.createBufferSource();bn.buffer=mono;bn.loop=true;
+    if(useRes){
+      var rs=S.resonance.createSource({minDistance:0.1,maxDistance:20,rolloff:'logarithmic',gain:1});
+      bn.connect(rs.input);S.resSources.push(rs);
+    }else{
+      var pn=S.actx.createPanner();
+      pn.panningModel='HRTF';pn.distanceModel='inverse';
+      pn.refDistance=0.2;pn.maxDistance=50;pn.rolloffFactor=1;
+      pn.coneInnerAngle=360;pn.coneOuterAngle=360;
+      bn.connect(pn);pn.connect(S.actx.destination);
+      S.pannerNodes.push(pn);
+    }
+    bn.start(0,offset);S.bufferNodes.push(bn);
+  }
+  updateAudio();
+  S.playing=true;
+  S.startedAt=S.actx.currentTime-offset;
+  bPlay.textContent='\u23F8 Pause';bPlay.classList.add('on');
+}
+function pausePlay(){
+  if(!S.playing)return;
+  var dur=S.audioBuffer.duration;
+  S.pauseOffset=(S.actx.currentTime-S.startedAt)%dur;
+  cleanup();S.playing=false;
+  bPlay.textContent='\u25B6 Play Spatial';bPlay.classList.remove('on');
+}
+function togglePlay(){
+  if(S.tabActive)return; // tab capture handles its own audio
+  if(S.playing) pausePlay();
+  else startPlayFrom(S.pauseOffset);
+}
+function seekTo(frac){
+  if(!S.audioBuffer)return;
+  var offset=frac*S.audioBuffer.duration;
+  S.pauseOffset=offset;
+  if(S.playing){
+    startPlayFrom(offset);
+  }else{
+    phead.style.left=(frac*100)+'%';
+  }
+}
+function cleanup(){
+  S.bufferNodes.forEach(function(b){try{b.stop();b.disconnect();}catch(e){}});
+  S.bufferNodes=[];
+  S.pannerNodes.forEach(function(p){try{p.disconnect();}catch(e){}});
+  S.pannerNodes=[];S.resSources=[];
+}
+
+function getCurrentFrac(){
+  if(!S.audioBuffer)return 0;
+  if(S.playing){
+    return((S.actx.currentTime-S.startedAt)%S.audioBuffer.duration)/S.audioBuffer.duration;
+  }
+  return S.pauseOffset/S.audioBuffer.duration;
+}
+
+/* ================================================================
+   TAB AUDIO CAPTURE — getDisplayMedia with audio
+   ================================================================ */
+function startTabCapture(){
+  initAudio();
+  if(S.actx.state==='suspended')S.actx.resume();
+  // Stop any file playback
+  if(S.playing)pausePlay();
+
+  navigator.mediaDevices.getDisplayMedia({
+    video:true, // required by spec, but we ignore it
+    audio:true
+  }).then(function(stream){
+    // Check we got an audio track
+    var audioTracks=stream.getAudioTracks();
+    if(!audioTracks.length){
+      alert('No audio track captured. Make sure you selected a tab and checked "Share tab audio".');
+      stream.getTracks().forEach(function(t){t.stop();});
+      return;
+    }
+    // Stop video tracks immediately — we only need audio
+    stream.getVideoTracks().forEach(function(t){t.stop();});
+
+    // Create audio-only stream
+    var audioStream=new MediaStream(audioTracks);
+    S.tabStream=audioStream;
+    S.tabSource=S.actx.createMediaStreamSource(audioStream);
+
+    // Route through spatial audio
+    cleanupTabAudio(true); // keep stream
+    if(useRes){
+      var rs=S.resonance.createSource({minDistance:0.1,maxDistance:20,rolloff:'logarithmic',gain:1});
+      S.tabSource.connect(rs.input);S.resSources.push(rs);
+    }else{
+      var pn=S.actx.createPanner();
+      pn.panningModel='HRTF';pn.distanceModel='inverse';
+      pn.refDistance=0.2;pn.maxDistance=50;pn.rolloffFactor=1;
+      pn.coneInnerAngle=360;pn.coneOuterAngle=360;
+      S.tabSource.connect(pn);pn.connect(S.actx.destination);
+      S.pannerNodes.push(pn);
+    }
+    updateAudio();
+
+    S.tabActive=true;S.loaded=true;
+    hint.classList.add('hide');
+    bTab.textContent='\u23F9 Stop Capture';bTab.classList.add('on');
+    tabInfo.style.display='block';
+    tabInfo.textContent='Capturing tab audio \u2014 spatializing live';
+    bPlay.disabled=true; // file playback disabled during capture
+
+    // Detect when user stops sharing
+    audioTracks[0].onended=function(){stopTabCapture();};
+  }).catch(function(err){
+    if(err.name!=='AbortError') console.warn('Tab capture failed:',err);
+  });
+}
+
+function stopTabCapture(){
+  cleanupTabAudio(false);
+  S.tabActive=false;
+  bTab.textContent='\uD83D\uDD34 Capture Browser Tab';bTab.classList.remove('on');
+  tabInfo.style.display='none';
+  if(S.audioBuffer)bPlay.disabled=false;
+}
+
+function cleanupTabAudio(keepStream){
+  if(S.tabSource){try{S.tabSource.disconnect();}catch(e){} S.tabSource=null;}
+  S.pannerNodes.forEach(function(p){try{p.disconnect();}catch(e){}});
+  S.pannerNodes=[];S.resSources=[];
+  if(!keepStream&&S.tabStream){
+    S.tabStream.getTracks().forEach(function(t){t.stop();});
+    S.tabStream=null;
+  }
+}
+
+/* ================================================================
+   WAVEFORM
+   ================================================================ */
+function drawWaveform(){
+  var c=wC,ctx=c.getContext('2d'),w=c.width,h=c.height;
+  ctx.clearRect(0,0,w,h);if(!S.audioBuffer)return;
+  var data=S.audioBuffer.getChannelData(0);
+  var step=Math.ceil(data.length/w);
+  ctx.strokeStyle='#1e2736';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(0,h/2);ctx.lineTo(w,h/2);ctx.stroke();
+  ctx.strokeStyle='rgba(88,226,255,0.4)';ctx.beginPath();
+  for(var i=0;i<w;i++){
+    var mn=1,mx=-1;
+    for(var j=0;j<step;j++){var v=data[i*step+j]||0;if(v<mn)mn=v;if(v>mx)mx=v;}
+    ctx.moveTo(i,(1+mn)*h/2);ctx.lineTo(i,(1+mx)*h/2);
+  }
+  ctx.stroke();
+}
+
+/* ================================================================
+   UI EVENTS
+   ================================================================ */
+drop.addEventListener('click',function(){finput.click();});
+finput.addEventListener('change',function(e){if(e.target.files[0])loadFile(e.target.files[0]);});
+drop.addEventListener('dragover',function(e){e.preventDefault();drop.classList.add('over');});
+drop.addEventListener('dragleave',function(){drop.classList.remove('over');});
+drop.addEventListener('drop',function(e){e.preventDefault();drop.classList.remove('over');
+  if(e.dataTransfer.files[0])loadFile(e.dataTransfer.files[0]);});
+bPlay.addEventListener('click',togglePlay);
+bReset.addEventListener('click',function(){
+  S.srcPos.set(0,HEAD_Y,0);syncPos();
+});
+bTab.addEventListener('click',function(){
+  if(S.tabActive)stopTabCapture();else startTabCapture();
+});
+
+/* ── Waveform seek (click + drag) ──────────────────────────── */
+var seekingWave=false;
+function waveSeekFromEvent(e){
+  var rect=wWrap.getBoundingClientRect();
+  var frac=Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width));
+  seekTo(frac);
+}
+wWrap.addEventListener('pointerdown',function(e){
+  if(!S.audioBuffer||S.tabActive)return;
+  seekingWave=true;
+  wWrap.setPointerCapture(e.pointerId);
+  waveSeekFromEvent(e);
+});
+wWrap.addEventListener('pointermove',function(e){
+  if(seekingWave)waveSeekFromEvent(e);
+});
+wWrap.addEventListener('pointerup',function(){seekingWave=false;});
+
+/* ================================================================
+   ANIMATE
+   ================================================================ */
+var clock=new THREE.Clock();
+(function animate(){
+  requestAnimationFrame(animate);
+  var t=clock.getElapsedTime();
+  glowMesh.material.opacity=0.08+Math.sin(t*3)*0.04;
+  if(S.playing&&S.audioBuffer&&!seekingWave){
+    phead.style.left=(getCurrentFrac()*100)+'%';
+  }
+  scaleGizmo();
+  renderer.render(scene,camera);
+})();
+
+resize();updateLine();updateReadout();scaleGizmo();
+gizmo.position.copy(S.srcPos);
+
+})();
+});
+</script>
+</body>
+</html>
