@@ -2,69 +2,86 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
 <title>Spatial Audio Repositioner</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=Syne:wght@400;500;600;700;800&display=swap');
-  *{margin:0;padding:0;box-sizing:border-box;}
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   :root{
     --bg:#06080c;--surf:#0d1117;--surf2:#151b25;--brd:#1e2736;
     --txt:#c9d1d9;--dim:#484f58;--cyan:#58e2ff;--cyan-g:rgba(88,226,255,0.25);
     --pink:#ff5c8a;--pink-g:rgba(255,92,138,0.2);--green:#3cfca2;
     --mono:'IBM Plex Mono',monospace;--head:'Syne',sans-serif;
   }
-  body{background:var(--bg);color:var(--txt);font-family:var(--mono);overflow:hidden;height:100vh;}
-  #app{display:grid;grid-template-columns:1fr 300px;grid-template-rows:50px 1fr;height:100vh;}
-  header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:var(--surf);border-bottom:1px solid var(--brd);}
-  header h1{font-family:var(--head);font-size:14px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;}
+  body{background:var(--bg);color:var(--txt);font-family:var(--mono);overflow:hidden;height:100vh;touch-action:none;}
+  #app{display:grid;grid-template-columns:1fr 300px;grid-template-rows:40px 1fr;height:100vh;}
+  header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:var(--surf);border-bottom:1px solid var(--brd);}
+  header h1{font-family:var(--head);font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;}
   header h1 b{color:var(--cyan);}
-  .tag{font-size:10px;color:var(--dim);background:var(--surf2);padding:3px 8px;border-radius:3px;border:1px solid var(--brd);}
-  #view{position:relative;background:var(--bg);cursor:grab;}
-  #view canvas{display:block;width:100%!important;height:100%!important;}
-  .hud{position:absolute;bottom:12px;left:12px;font-size:10px;color:var(--dim);line-height:1.9;pointer-events:none;}
-  .hud em{color:var(--cyan);font-style:normal;}
-  #hint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;font-size:11px;color:var(--dim);background:rgba(6,8,12,0.88);border:1px solid var(--brd);border-radius:8px;padding:16px 24px;pointer-events:none;transition:opacity 0.4s;}
-  #hint.hide{opacity:0;}
+  .tag{font-size:9px;color:var(--dim);background:var(--surf2);padding:2px 6px;border-radius:3px;border:1px solid var(--brd);}
+  #view{position:relative;background:var(--bg);touch-action:none;}
+  #view canvas{display:block;width:100%!important;height:100%!important;touch-action:none;}
+  #hint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;font-size:11px;color:var(--dim);background:rgba(6,8,12,0.88);border:1px solid var(--brd);border-radius:8px;padding:12px 16px;pointer-events:none;transition:opacity 0.4s;}
+  #hint.hide{opacity:0;pointer-events:none;}
   #hint strong{color:var(--cyan);font-weight:500;}
   #side{background:var(--surf);border-left:1px solid var(--brd);overflow-y:auto;display:flex;flex-direction:column;}
-  .pnl{padding:16px;border-bottom:1px solid var(--brd);}
-  .pnl-t{font-size:9px;font-weight:500;text-transform:uppercase;letter-spacing:0.14em;color:var(--dim);margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;}
-  #drop{border:2px dashed var(--brd);border-radius:6px;padding:20px 12px;text-align:center;cursor:pointer;transition:0.2s;}
+  .pnl{padding:12px;border-bottom:1px solid var(--brd);}
+  .pnl-t{font-size:9px;font-weight:500;text-transform:uppercase;letter-spacing:0.14em;color:var(--dim);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
+  #drop{border:2px dashed var(--brd);border-radius:6px;padding:14px 10px;text-align:center;cursor:pointer;transition:0.2s;}
   #drop:hover,#drop.over{border-color:var(--cyan);background:rgba(88,226,255,0.03);}
   #drop.loaded{border-style:solid;border-color:var(--cyan);background:rgba(88,226,255,0.05);}
   #drop input{display:none;}
-  #drop .ico{font-size:24px;margin-bottom:6px;}
-  #drop .txt{font-size:11px;color:var(--dim);line-height:1.4;}
+  #drop .ico{font-size:20px;margin-bottom:4px;}
+  #drop .txt{font-size:10px;color:var(--dim);line-height:1.4;}
   #drop .txt b{color:var(--cyan);font-weight:500;}
-  #finfo{font-size:10px;color:var(--cyan);margin-top:6px;display:none;word-break:break-all;}
-  #ch-info{display:none;margin-top:8px;font-size:10px;padding:8px;background:var(--bg);border:1px solid var(--brd);border-radius:4px;}
-  #ch-info .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:middle;}
+  #finfo{font-size:9px;color:var(--cyan);margin-top:4px;display:none;word-break:break-all;}
+  #ch-info{display:none;margin-top:6px;font-size:9px;padding:6px;background:var(--bg);border:1px solid var(--brd);border-radius:4px;}
+  #ch-info .dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:middle;}
   #ch-info .dot.mono{background:var(--cyan);box-shadow:0 0 6px var(--cyan-g);}
   #ch-info .dot.stereo{background:var(--pink);box-shadow:0 0 6px var(--pink-g);}
-  .tr-row{display:flex;gap:6px;margin-bottom:10px;}
-  .btn{font-family:var(--mono);font-size:11px;padding:9px 14px;border-radius:5px;border:1px solid var(--brd);background:var(--surf2);color:var(--txt);cursor:pointer;transition:0.15s;flex:1;text-align:center;}
+  .tr-row{display:flex;gap:6px;margin-bottom:8px;}
+  .btn{font-family:var(--mono);font-size:11px;padding:10px 12px;border-radius:5px;border:1px solid var(--brd);background:var(--surf2);color:var(--txt);cursor:pointer;transition:0.15s;flex:1;text-align:center;touch-action:manipulation;}
   .btn:hover:not(:disabled){border-color:var(--cyan);color:var(--cyan);}
   .btn:disabled{opacity:0.3;cursor:not-allowed;}
   .btn.on{background:var(--cyan);color:var(--bg);border-color:var(--cyan);font-weight:500;}
-  #wave-wrap{height:40px;background:var(--bg);border:1px solid var(--brd);border-radius:4px;position:relative;overflow:hidden;cursor:pointer;}
+  #wave-wrap{height:36px;background:var(--bg);border:1px solid var(--brd);border-radius:4px;position:relative;overflow:hidden;cursor:pointer;touch-action:none;}
   #wave-c{width:100%;height:100%;}
-  #phead{position:absolute;top:0;left:0;width:1.5px;height:100%;background:var(--cyan);box-shadow:0 0 5px var(--cyan-g);pointer-events:none;transition:left 0.05s linear;}
-  .ro-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;}
-  .ro{background:var(--bg);border:1px solid var(--brd);border-radius:5px;padding:8px 6px;text-align:center;}
-  .ro .ax{font-size:8px;text-transform:uppercase;letter-spacing:0.1em;color:var(--dim);margin-bottom:3px;}
-  .ro .v{font-size:15px;font-weight:500;}
+  #phead{position:absolute;top:0;left:0;width:2px;height:100%;background:var(--cyan);box-shadow:0 0 5px var(--cyan-g);pointer-events:none;transition:left 0.05s linear;}
+  .ro-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-bottom:6px;}
+  .ro{background:var(--bg);border:1px solid var(--brd);border-radius:5px;padding:6px 4px;text-align:center;}
+  .ro .ax{font-size:7px;text-transform:uppercase;letter-spacing:0.1em;color:var(--dim);margin-bottom:2px;}
+  .ro .v{font-size:13px;font-weight:500;}
   .ro.rx .v{color:#ff6b6b;} .ro.ry .v{color:var(--green);} .ro.rz .v{color:#5b9aff;}
-  .dist-ro{text-align:center;font-size:11px;color:var(--dim);padding:8px;background:var(--bg);border:1px solid var(--brd);border-radius:5px;}
-  .dist-ro b{color:var(--cyan);font-weight:500;font-size:13px;}
-  .sm-btn{font-family:var(--mono);font-size:9px;color:var(--dim);background:none;border:1px solid var(--brd);border-radius:3px;padding:2px 8px;cursor:pointer;transition:0.15s;}
+  .dist-ro{text-align:center;font-size:10px;color:var(--dim);padding:6px;background:var(--bg);border:1px solid var(--brd);border-radius:5px;}
+  .dist-ro b{color:var(--cyan);font-weight:500;font-size:12px;}
+  .sm-btn{font-family:var(--mono);font-size:9px;color:var(--dim);background:none;border:1px solid var(--brd);border-radius:3px;padding:3px 10px;cursor:pointer;transition:0.15s;touch-action:manipulation;}
   .sm-btn:hover{color:var(--cyan);border-color:var(--cyan);}
-  .note{font-size:10px;color:var(--dim);line-height:1.5;margin-top:6px;}
-  .axis-legend{display:flex;gap:10px;margin-top:8px;}
-  .axis-legend span{font-size:10px;display:flex;align-items:center;gap:4px;}
-  .axis-legend .sw{width:8px;height:8px;border-radius:2px;}
+
+  /* Mobile: view takes most of screen, controls in compact drawer */
   @media(max-width:800px){
-    #app{grid-template-columns:1fr;grid-template-rows:44px 45vh 1fr;}
-    #side{border-left:none;border-top:1px solid var(--brd);}
+    #app{grid-template-columns:1fr;grid-template-rows:36px 1fr auto;}
+    header{padding:0 10px;}
+    header h1{font-size:11px;}
+    #side{border-left:none;border-top:1px solid var(--brd);max-height:40vh;overflow-y:auto;}
+    .pnl{padding:10px;}
+    .pnl-t{margin-bottom:8px;font-size:8px;}
+    #drop{padding:10px 8px;}
+    #drop .ico{font-size:16px;margin-bottom:2px;}
+    #drop .txt{font-size:9px;}
+    .btn{padding:12px 10px;font-size:12px;}
+    #wave-wrap{height:32px;}
+    .ro{padding:5px 3px;}
+    .ro .ax{font-size:6px;}
+    .ro .v{font-size:12px;}
+  }
+
+  /* Very small screens: even more compact */
+  @media(max-width:400px){
+    #app{grid-template-rows:32px 1fr auto;}
+    header h1{font-size:10px;}
+    .tag{font-size:8px;padding:2px 4px;}
+    #side{max-height:35vh;}
+    .pnl{padding:8px;}
   }
 </style>
 </head>
@@ -72,14 +89,10 @@
 <div id="app">
   <header>
     <h1><b>Spatial</b> Audio Repositioner</h1>
-    <span class="tag" id="tag-engine">HRTF · loading…</span>
+    <span class="tag" id="tag-engine">HRTF</span>
   </header>
   <div id="view">
-    <div class="hud">
-      <div>Orbit: <em>drag background</em> · Zoom: <em>scroll</em></div>
-      <div>Move: <em>drag gizmo axis / plane / center</em></div>
-    </div>
-    <div id="hint">Upload an audio file to begin<br><strong>Drag the gizmo</strong> to reposition sound</div>
+    <div id="hint">Upload audio, then <strong>drag the sphere</strong> to position</div>
   </div>
   <div id="side">
     <div class="pnl">
@@ -87,7 +100,7 @@
       <div id="drop">
         <input type="file" id="finput" accept="audio/*">
         <div class="ico">🎧</div>
-        <div class="txt">Drop audio or <b>click to browse</b></div>
+        <div class="txt">Tap to load audio</div>
         <div id="finfo"></div>
       </div>
       <div id="ch-info"><span class="dot"></span><span id="ch-text"></span></div>
@@ -95,71 +108,37 @@
     <div class="pnl">
       <div class="pnl-t">Transport</div>
       <div class="tr-row">
-        <button class="btn" id="b-play" disabled>▶ Play Spatial</button>
+        <button class="btn" id="b-play" disabled>▶ Play</button>
       </div>
       <div id="wave-wrap"><canvas id="wave-c"></canvas><div id="phead"></div></div>
     </div>
     <div class="pnl">
-      <div class="pnl-t">Live Tab Audio</div>
-      <button class="btn" id="b-tab" style="margin-bottom:8px;">🔴 Capture Browser Tab</button>
-      <div id="tab-info" style="display:none;font-size:10px;color:var(--green);"></div>
-      <div class="note">Capture audio from another tab (e.g. YouTube). Select the tab in the browser dialog, then position the sound with the gizmo.</div>
-    </div>
-    <div class="pnl">
-      <div class="pnl-t">Source Position <button class="sm-btn" id="b-reset">Reset</button></div>
+      <div class="pnl-t">Position <button class="sm-btn" id="b-reset">Reset</button></div>
       <div class="ro-grid">
         <div class="ro rx"><div class="ax">L / R</div><div class="v" id="px">0.00</div></div>
         <div class="ro ry"><div class="ax">Up / Dn</div><div class="v" id="py">0.00</div></div>
         <div class="ro rz"><div class="ax">Fwd / Bk</div><div class="v" id="pz">0.00</div></div>
       </div>
       <div class="dist-ro">Distance: <b id="dist">0.00</b> m</div>
-      <div class="axis-legend">
-        <span><span class="sw" style="background:#ff4444"></span>X L/R</span>
-        <span><span class="sw" style="background:#44cc44"></span>Y Up/Dn</span>
-        <span><span class="sw" style="background:#4488ff"></span>Z Fwd/Bk</span>
-      </div>
-    </div>
-    <div class="pnl">
-      <div class="pnl-t">Gizmo</div>
-      <div class="note">
-        <b style="color:var(--txt)">Arrows</b> — single axis<br>
-        <b style="color:var(--txt)">Squares</b> — two-axis plane<br>
-        <b style="color:var(--txt)">Center</b> — free (camera plane)<br><br>
-        Body faces away from camera. Nose = forward.<br>
-        <span style="color:#ff6b6b">Red</span> = left ear · <span style="color:#5b9aff">Blue</span> = right ear
-      </div>
     </div>
   </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/resonance-audio/build/resonance-audio.min.js"></script>
 <script>
-(function(){
-  var urls=[
-    'https://cdn.jsdelivr.net/npm/resonance-audio/build/resonance-audio.min.js',
-    'https://unpkg.com/resonance-audio/build/resonance-audio.min.js'
-  ],i=0;
-  function go(){
-    if(i>=urls.length){window.__resFailed=true;window.dispatchEvent(new Event('ready'));return;}
-    var s=document.createElement('script');s.src=urls[i++];
-    s.onload=function(){window.__resFailed=false;window.dispatchEvent(new Event('ready'));};
-    s.onerror=go;document.head.appendChild(s);
-  }
-  go();
-})();
-</script>
-<script>
-window.addEventListener('ready',function(){
+window.addEventListener('DOMContentLoaded',function(){
 (function(){
 'use strict';
 
 /* ── Engine ────────────────────────────────────────────────── */
-var useRes=!window.__resFailed&&typeof ResonanceAudio!=='undefined';
+var useRes=typeof ResonanceAudio!=='undefined';
 var tag=document.getElementById('tag-engine');
-tag.textContent=useRes?'Resonance Audio · 3rd-order HRTF':'Web Audio · Native HRTF';
+tag.textContent=useRes?'Resonance HRTF':'Web Audio HRTF';
 tag.style.color=useRes?'#3cfca2':'#ff5c8a';
 
 /* ── Constants ─────────────────────────────────────────────── */
 var HEAD_Y=1.6;
+var isMobile='ontouchstart' in window||navigator.maxTouchPoints>0;
 
 /* ── State ─────────────────────────────────────────────────── */
 var S={
@@ -168,14 +147,13 @@ var S={
   startedAt:0,pauseOffset:0,
   srcPos:new THREE.Vector3(0,HEAD_Y,0),
   dragging:false,orbiting:false,activeHandle:null,
-  // Tab capture
-  tabStream:null,tabSource:null,tabActive:false
+  pinching:false,lastPinchDist:0
 };
 
 var $=function(id){return document.getElementById(id);};
 var vp=$('view'),hint=$('hint'),drop=$('drop'),finput=$('finput'),
     finfo=$('finfo'),chInfo=$('ch-info'),chText=$('ch-text'),
-    bPlay=$('b-play'),bReset=$('b-reset'),bTab=$('b-tab'),tabInfo=$('tab-info'),
+    bPlay=$('b-play'),bReset=$('b-reset'),
     wC=$('wave-c'),wWrap=$('wave-wrap'),phead=$('phead'),
     ePx=$('px'),ePy=$('py'),ePz=$('pz'),eDist=$('dist');
 
@@ -269,15 +247,23 @@ nose.position.set(0,HEAD_Y-0.02,0.13);nose.rotation.x=Math.PI/2;bodyG.add(nose);
 bodyG.rotation.y=Math.PI;
 scene.add(bodyG);
 
-/* ── Source sphere ─────────────────────────────────────────── */
+/* ── Source sphere — larger on mobile ──────────────────────── */
+var srcSize=isMobile?0.06:0.035;
+var srcHitSize=isMobile?0.12:0.06;
 var srcMesh=new THREE.Mesh(
-  new THREE.SphereGeometry(0.035,20,12),
+  new THREE.SphereGeometry(srcSize,20,12),
   new THREE.MeshBasicMaterial({color:0x58e2ff,transparent:true,opacity:0.9}));
 srcMesh.position.copy(S.srcPos);scene.add(srcMesh);
-var glowMesh=new THREE.Mesh(new THREE.SphereGeometry(0.06,12,10),
+var glowMesh=new THREE.Mesh(new THREE.SphereGeometry(srcSize*1.7,12,10),
   new THREE.MeshBasicMaterial({color:0x58e2ff,transparent:true,opacity:0.1}));
 srcMesh.add(glowMesh);
 srcMesh.add(new THREE.PointLight(0x58e2ff,0.4,3));
+
+// Invisible hit zone for easier touch on source sphere
+var srcHitMesh=new THREE.Mesh(
+  new THREE.SphereGeometry(srcHitSize,12,8),
+  new THREE.MeshBasicMaterial({visible:false}));
+srcMesh.add(srcHitMesh);
 
 // Dashed line from head to source
 var lnArr=new Float32Array(6);
@@ -292,10 +278,12 @@ function updateLine(){
 }
 
 /* ================================================================
-   TRANSLATION GIZMO
+   TRANSLATION GIZMO — larger on mobile for touch
    ================================================================ */
-var AX_LEN=0.4,AX_R=0.005,CONE_R=0.02,CONE_H=0.08;
-var PL_SZ=0.09,PL_OFF=0.14;
+var mobileScale=isMobile?1.6:1;
+var AX_LEN=0.4*mobileScale,AX_R=0.008*mobileScale,CONE_R=0.03*mobileScale,CONE_H=0.1*mobileScale;
+var PL_SZ=0.12*mobileScale,PL_OFF=0.18*mobileScale;
+var HIT_R=isMobile?0.06:0.03; // larger hit zones on mobile
 var AX_COL={x:0xff4444,y:0x44cc44,z:0x4488ff};
 var AX_HI ={x:0xffaaaa,y:0xaaffaa,z:0xaaccff};
 var AX_DIR={x:new THREE.Vector3(1,0,0),y:new THREE.Vector3(0,1,0),z:new THREE.Vector3(0,0,1)};
@@ -322,8 +310,8 @@ function makeArrow(axis){
   if(axis==='x')cn.rotation.z=-Math.PI/2;
   if(axis==='z')cn.rotation.x=Math.PI/2;
   g.add(cn);
-  // hit zone (invisible, wider)
-  var hz=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,AX_LEN+CONE_H,8),
+  // hit zone (invisible, wider on mobile)
+  var hz=new THREE.Mesh(new THREE.CylinderGeometry(HIT_R,HIT_R,AX_LEN+CONE_H,8),
     new THREE.MeshBasicMaterial({visible:false}));
   hz.position.copy(dir.clone().multiplyScalar((AX_LEN+CONE_H)/2));
   if(axis==='x')hz.rotation.z=-Math.PI/2;
@@ -361,14 +349,18 @@ function makePlane(a1,a2){
   handles.push({hit:mesh,type:'plane',axes:[a1,a2],vis:[mesh,bLine],col:hex,hi:0xffffff,mat:mat,bMat:bLine.material});
 }
 
-// Center sphere
+// Center sphere — larger on mobile
+var ctrSize=isMobile?0.06:0.03;
 var ctrMat=new THREE.MeshBasicMaterial({color:0xaaaaaa,transparent:true,opacity:0.35,depthTest:false});
-var ctr=new THREE.Mesh(new THREE.SphereGeometry(0.03,12,8),ctrMat);
+var ctr=new THREE.Mesh(new THREE.SphereGeometry(ctrSize,12,8),ctrMat);
 ctr.renderOrder=1000;gizmo.add(ctr);
 handles.push({hit:ctr,type:'free',vis:[ctr],col:0xaaaaaa,hi:0x58e2ff,mat:ctrMat});
 
 makeArrow('x');makeArrow('y');makeArrow('z');
 makePlane('x','y');makePlane('x','z');makePlane('y','z');
+
+// Add source sphere as draggable (camera-plane movement like center)
+handles.push({hit:srcHitMesh,type:'free',vis:[srcMesh],col:0x58e2ff,hi:0xffffff,mat:srcMesh.material});
 
 function scaleGizmo(){
   var d=camera.position.distanceTo(S.srcPos);
@@ -482,36 +474,101 @@ function doDrag(h,e){
   syncPos();
 }
 
-/* ── Pointer events ────────────────────────────────────────── */
+/* ── Unified Pointer Events ────────────────────────────────── */
 var lastMx=0,lastMy=0;
+var activePointerId=null;
+
+// Prevent browser gestures on canvas
+renderer.domElement.addEventListener('touchstart',function(e){e.preventDefault();},{passive:false});
+renderer.domElement.addEventListener('touchmove',function(e){e.preventDefault();},{passive:false});
+
 renderer.domElement.addEventListener('pointerdown',function(e){
-  if(e.button!==0)return;
+  if(S.pinching)return;
+  if(activePointerId!==null)return; // ignore additional pointers
+  if(e.button!==0&&e.pointerType==='mouse')return;
+
+  activePointerId=e.pointerId;
+  renderer.domElement.setPointerCapture(e.pointerId);
   lastMx=e.clientX;lastMy=e.clientY;
+
   var h=findHit(e);
   if(h&&S.loaded){
     S.dragging=true;S.activeHandle=h;
     setupDrag(h,e);
-    renderer.domElement.setPointerCapture(e.pointerId);
-    vp.style.cursor='none';
-  }else{S.orbiting=true;}
+  }else{
+    S.orbiting=true;
+  }
 });
+
 renderer.domElement.addEventListener('pointermove',function(e){
-  if(S.dragging&&S.activeHandle)doDrag(S.activeHandle,e);
-  else if(S.orbiting){
+  if(S.pinching||e.pointerId!==activePointerId)return;
+
+  if(S.dragging&&S.activeHandle){
+    doDrag(S.activeHandle,e);
+  }else if(S.orbiting){
     var dx=e.clientX-lastMx,dy=e.clientY-lastMy;
-    orbAz-=dx*0.008;
-    orbEl=THREE.MathUtils.clamp(orbEl+dy*0.008,-1.4,1.4);
-    updateCam();lastMx=e.clientX;lastMy=e.clientY;
-  }else highlight(findHit(e));
+    orbAz-=dx*0.01;
+    orbEl=THREE.MathUtils.clamp(orbEl+dy*0.01,-1.4,1.4);
+    updateCam();
+    lastMx=e.clientX;lastMy=e.clientY;
+  }else{
+    highlight(findHit(e));
+  }
 });
-renderer.domElement.addEventListener('pointerup',function(){
-  S.dragging=false;S.orbiting=false;S.activeHandle=null;
-  vp.style.cursor=hovered?'pointer':'grab';
+
+renderer.domElement.addEventListener('pointerup',function(e){
+  if(e.pointerId===activePointerId){
+    activePointerId=null;
+    S.dragging=false;S.orbiting=false;S.activeHandle=null;
+  }
 });
-// Zoom: no upper limit, very small lower limit
+
+renderer.domElement.addEventListener('pointercancel',function(e){
+  if(e.pointerId===activePointerId){
+    activePointerId=null;
+    S.dragging=false;S.orbiting=false;S.activeHandle=null;
+  }
+  S.pinching=false;
+});
+
+// Pinch-to-zoom (requires raw touch events for multi-touch)
+function getPinchDist(t1,t2){
+  var dx=t1.clientX-t2.clientX,dy=t1.clientY-t2.clientY;
+  return Math.sqrt(dx*dx+dy*dy);
+}
+
+renderer.domElement.addEventListener('touchstart',function(e){
+  if(e.touches.length===2){
+    S.pinching=true;
+    S.dragging=false;S.orbiting=false;
+    S.lastPinchDist=getPinchDist(e.touches[0],e.touches[1]);
+  }
+},{passive:false});
+
+renderer.domElement.addEventListener('touchmove',function(e){
+  if(S.pinching&&e.touches.length===2){
+    var dist=getPinchDist(e.touches[0],e.touches[1]);
+    var scale=S.lastPinchDist/dist;
+    orbR=Math.max(0.5,Math.min(20,orbR*scale));
+    S.lastPinchDist=dist;
+    updateCam();
+  }
+},{passive:false});
+
+renderer.domElement.addEventListener('touchend',function(e){
+  if(e.touches.length<2){
+    S.pinching=false;
+    if(e.touches.length===0){
+      activePointerId=null;
+      S.dragging=false;S.orbiting=false;S.activeHandle=null;
+    }
+  }
+},{passive:false});
+
+// Mouse wheel zoom
 renderer.domElement.addEventListener('wheel',function(e){
   var factor=1+e.deltaY*0.001;
-  orbR=Math.max(0.2,orbR*factor);
+  orbR=Math.max(0.5,Math.min(20,orbR*factor));
   updateCam();
 },{passive:true});
 
@@ -581,7 +638,6 @@ function loadFile(file){
   initAudio();
   if(S.actx.state==='suspended')S.actx.resume();
   if(S.playing)pausePlay();
-  if(S.tabActive)stopTabCapture();
   S.pauseOffset=0;
   phead.style.left='0%';
   var reader=new FileReader();
@@ -644,10 +700,9 @@ function pausePlay(){
   var dur=S.audioBuffer.duration;
   S.pauseOffset=(S.actx.currentTime-S.startedAt)%dur;
   cleanup();S.playing=false;
-  bPlay.textContent='\u25B6 Play Spatial';bPlay.classList.remove('on');
+  bPlay.textContent='\u25B6 Play';bPlay.classList.remove('on');
 }
 function togglePlay(){
-  if(S.tabActive)return; // tab capture handles its own audio
   if(S.playing) pausePlay();
   else startPlayFrom(S.pauseOffset);
 }
@@ -676,80 +731,6 @@ function getCurrentFrac(){
   return S.pauseOffset/S.audioBuffer.duration;
 }
 
-/* ================================================================
-   TAB AUDIO CAPTURE — getDisplayMedia with audio
-   ================================================================ */
-function startTabCapture(){
-  initAudio();
-  if(S.actx.state==='suspended')S.actx.resume();
-  // Stop any file playback
-  if(S.playing)pausePlay();
-
-  navigator.mediaDevices.getDisplayMedia({
-    video:true, // required by spec, but we ignore it
-    audio:true
-  }).then(function(stream){
-    // Check we got an audio track
-    var audioTracks=stream.getAudioTracks();
-    if(!audioTracks.length){
-      alert('No audio track captured. Make sure you selected a tab and checked "Share tab audio".');
-      stream.getTracks().forEach(function(t){t.stop();});
-      return;
-    }
-    // Stop video tracks immediately — we only need audio
-    stream.getVideoTracks().forEach(function(t){t.stop();});
-
-    // Create audio-only stream
-    var audioStream=new MediaStream(audioTracks);
-    S.tabStream=audioStream;
-    S.tabSource=S.actx.createMediaStreamSource(audioStream);
-
-    // Route through spatial audio
-    cleanupTabAudio(true); // keep stream
-    if(useRes){
-      var rs=S.resonance.createSource({minDistance:0.1,maxDistance:20,rolloff:'logarithmic',gain:1});
-      S.tabSource.connect(rs.input);S.resSources.push(rs);
-    }else{
-      var pn=S.actx.createPanner();
-      pn.panningModel='HRTF';pn.distanceModel='inverse';
-      pn.refDistance=0.2;pn.maxDistance=50;pn.rolloffFactor=1;
-      pn.coneInnerAngle=360;pn.coneOuterAngle=360;
-      S.tabSource.connect(pn);pn.connect(S.actx.destination);
-      S.pannerNodes.push(pn);
-    }
-    updateAudio();
-
-    S.tabActive=true;S.loaded=true;
-    hint.classList.add('hide');
-    bTab.textContent='\u23F9 Stop Capture';bTab.classList.add('on');
-    tabInfo.style.display='block';
-    tabInfo.textContent='Capturing tab audio \u2014 spatializing live';
-    bPlay.disabled=true; // file playback disabled during capture
-
-    // Detect when user stops sharing
-    audioTracks[0].onended=function(){stopTabCapture();};
-  }).catch(function(err){
-    if(err.name!=='AbortError') console.warn('Tab capture failed:',err);
-  });
-}
-
-function stopTabCapture(){
-  cleanupTabAudio(false);
-  S.tabActive=false;
-  bTab.textContent='\uD83D\uDD34 Capture Browser Tab';bTab.classList.remove('on');
-  tabInfo.style.display='none';
-  if(S.audioBuffer)bPlay.disabled=false;
-}
-
-function cleanupTabAudio(keepStream){
-  if(S.tabSource){try{S.tabSource.disconnect();}catch(e){} S.tabSource=null;}
-  S.pannerNodes.forEach(function(p){try{p.disconnect();}catch(e){}});
-  S.pannerNodes=[];S.resSources=[];
-  if(!keepStream&&S.tabStream){
-    S.tabStream.getTracks().forEach(function(t){t.stop();});
-    S.tabStream=null;
-  }
-}
 
 /* ================================================================
    WAVEFORM
@@ -783,9 +764,6 @@ bPlay.addEventListener('click',togglePlay);
 bReset.addEventListener('click',function(){
   S.srcPos.set(0,HEAD_Y,0);syncPos();
 });
-bTab.addEventListener('click',function(){
-  if(S.tabActive)stopTabCapture();else startTabCapture();
-});
 
 /* ── Waveform seek (click + drag) ──────────────────────────── */
 var seekingWave=false;
@@ -795,7 +773,7 @@ function waveSeekFromEvent(e){
   seekTo(frac);
 }
 wWrap.addEventListener('pointerdown',function(e){
-  if(!S.audioBuffer||S.tabActive)return;
+  if(!S.audioBuffer)return;
   seekingWave=true;
   wWrap.setPointerCapture(e.pointerId);
   waveSeekFromEvent(e);
